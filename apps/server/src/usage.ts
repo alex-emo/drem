@@ -338,7 +338,9 @@ export function getAdminStats(isAdmin: (username: string) => boolean): AdminStat
               COALESCE(SUM(prompt_tokens), 0) AS prompt_tokens,
               COALESCE(SUM(completion_tokens), 0) AS completion_tokens,
               COALESCE(SUM(total_tokens), 0) AS total_tokens,
-              COALESCE(SUM(cost_micros), 0) AS cost_micros
+              COALESCE(SUM(CASE WHEN cost_micros > 0 THEN cost_micros ELSE 0 END), 0) AS stored_cost_micros,
+              COALESCE(SUM(CASE WHEN cost_micros > 0 THEN 0 ELSE prompt_tokens END), 0) AS legacy_prompt_tokens,
+              COALESCE(SUM(CASE WHEN cost_micros > 0 THEN 0 ELSE completion_tokens END), 0) AS legacy_completion_tokens
        FROM usage_events GROUP BY user_id, model_id`,
     )
     .all() as unknown as Array<{
@@ -348,24 +350,39 @@ export function getAdminStats(isAdmin: (username: string) => boolean): AdminStat
     prompt_tokens: number;
     completion_tokens: number;
     total_tokens: number;
-    cost_micros: number;
+    stored_cost_micros: number;
+    legacy_prompt_tokens: number;
+    legacy_completion_tokens: number;
   }>;
   const modelUsageByUser = new Map<string, Array<{ modelId: string; label: string; requests: number; promptTokens: number; completionTokens: number; totalTokens: number; costMicros: number }>>();
   for (const row of modelRows) {
     const modelId = row.model_id ?? DEFAULT_MODEL_ID;
     const list = modelUsageByUser.get(row.user_id) ?? [];
+    const catalog = getModel(modelId);
+    // 计价规则上线前的历史 token（cost_micros=0）统一按 Qwen3.7 Flash 市场价补算；
+    // 上线后的请求已有 cost_micros，直接使用动态计费结果。
+    const legacyCostMicros = estimateCostMicros(
+      getModel(DEFAULT_MODEL_ID),
+      row.legacy_prompt_tokens,
+      row.legacy_completion_tokens,
+    );
+    const costMicros = row.stored_cost_micros + legacyCostMicros;
     list.push({
       modelId,
-      label: getModel(modelId).label,
+      label: catalog.label,
       requests: row.requests,
       promptTokens: row.prompt_tokens,
       completionTokens: row.completion_tokens,
       totalTokens: row.total_tokens,
-      costMicros: row.cost_micros,
+      costMicros,
     });
     modelUsageByUser.set(row.user_id, list);
   }
-  for (const user of users) user.modelUsage = modelUsageByUser.get(user.id) ?? [];
+  for (const user of users) {
+    user.modelUsage = modelUsageByUser.get(user.id) ?? [];
+    user.costMicros = user.modelUsage.reduce((sum, item) => sum + item.costMicros, 0);
+  }
+  const totalCostMicros = users.reduce((sum, user) => sum + user.costMicros, 0);
 
   const keyRows = db
     .prepare(
@@ -510,7 +527,7 @@ export function getAdminStats(isAdmin: (username: string) => boolean): AdminStat
       promptTokens: totals.prompt_tokens,
       completionTokens: totals.completion_tokens,
       totalTokens: totals.total_tokens,
-      costMicros: totals.cost_micros,
+      costMicros: totalCostMicros,
       moderationEvents: moderationTotals.events,
       moderationUsers: moderationTotals.users,
       errorEvents: errorTotal.count,

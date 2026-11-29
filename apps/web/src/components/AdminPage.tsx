@@ -541,9 +541,11 @@ export default function AdminPage() {
                   ? user.sessions
                   : sort === "memory"
                     ? user.memoryBytes
-                    : sort === "moderation"
-                  ? user.moderationCount
-                  : user.totalTokens,
+                    : sort === "cost"
+                      ? user.costMicros
+                      : sort === "moderation"
+                        ? user.moderationCount
+                        : user.totalTokens,
       direction,
     );
   }, [stats, search, sort, direction]);
@@ -737,6 +739,7 @@ export default function AdminPage() {
               setDirection(nextDirection as SortDirection);
             }}>
               <option value="tokens:desc">总 tokens ↓</option>
+              <option value="cost:desc">费用 ↓</option>
               <option value="requests:desc">请求数 ↓</option>
               <option value="created:desc">注册时间 ↓</option>
               <option value="lastSeen:desc">最近使用 ↓</option>
@@ -761,7 +764,7 @@ export default function AdminPage() {
                   <th><SortButton label="最近使用" column="lastSeen" sort={sort} direction={direction} onSort={onSort} /></th>
                   <th className="num"><SortButton label="请求" column="requests" sort={sort} direction={direction} onSort={onSort} /></th>
                   <th className="num"><SortButton label="总 tokens" column="tokens" sort={sort} direction={direction} onSort={onSort} /></th>
-                  <th className="num">费用</th>
+                  <th className="num"><SortButton label="费用" column="cost" sort={sort} direction={direction} onSort={onSort} /></th>
                   <th className="num"><SortButton label="拦截" column="moderation" sort={sort} direction={direction} onSort={onSort} /></th>
                   <th>操作</th>
                 </tr>
