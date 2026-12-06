@@ -4,7 +4,7 @@ import { hashPassword, verifyPassword } from "./password.js";
 import { ApiError } from "./protocol.js";
 import { config } from "./config.js";
 
-const USERNAME_RE = /^[A-Za-z0-9_\u4e00-\u9fa5]{3,32}$/;
+const USERNAME_RE = /^[A-Za-z0-9_\-\u4e00-\u9fa5]{3,32}$/;
 const PASSWORD_MIN = 8;
 const PASSWORD_MAX = 128;
 const DISPLAY_NAME_MAX = 40;
@@ -96,7 +96,7 @@ function parseCredentials(input: unknown, allowDisplayName: boolean): Credential
   const password = typeof body.password === "string" ? body.password : "";
 
   if (!USERNAME_RE.test(username)) {
-    throw new ApiError(400, "INVALID_ARGUMENT", "用户名需为 3–32 位字母、数字、下划线或中文", [
+    throw new ApiError(400, "INVALID_ARGUMENT", "用户名需为 3–32 位字母、数字、下划线、连字符或中文", [
       { field: "username", reason: "invalid_format" },
     ]);
   }

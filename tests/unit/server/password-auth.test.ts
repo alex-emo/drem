@@ -56,6 +56,12 @@ describe("账号注册 / 登录", () => {
     });
   });
 
+  it("允许用户名包含连字符", async () => {
+    const username = `femoy-hunter-${Date.now().toString(36).slice(-6)}`;
+    const result = await registerUser({ username, password: "password123" });
+    expect(result.user.username).toBe(username);
+  });
+
   it("校验用户名与密码格式", async () => {
     await expect(registerUser({ username: "ab", password: "password123" })).rejects.toMatchObject({
       code: "INVALID_ARGUMENT",

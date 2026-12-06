@@ -26,7 +26,7 @@ export const LoginScreen = ({ onSuccess }: Props) => {
       return
     }
     if (mode === 'register' && (name.length < 3 || name.length > 32)) {
-      setError('用户名需为 3–32 位字母、数字、下划线或中文')
+      setError('用户名需为 3–32 位字母、数字、下划线、连字符或中文')
       return
     }
     if (mode === 'register' && password.length < 8) {
@@ -63,7 +63,7 @@ export const LoginScreen = ({ onSuccess }: Props) => {
             value={username}
             onChange={(event) => setUsername(event.target.value)}
             autoComplete="username"
-            placeholder="3-32 位字母、数字、下划线或中文"
+            placeholder="3-32 位字母、数字、下划线、连字符或中文"
             disabled={busy}
           />
         </label>
